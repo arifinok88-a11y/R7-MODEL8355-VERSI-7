@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIPADU - Sistem Informasi Data Pokok Pendidikan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top left, #1e1b4b 0%, #0f172a 45%, #020617 100%);
+            color: #e2e8f0;
+            min-height: 100vh;
+        }
+        .glass-card {
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.45);
+        }
+        .marquee-wrap { overflow: hidden; white-space: nowrap; }
+        .marquee-text {
+            display: inline-block;
+            padding-left: 100%;
+            animation: marquee 24s linear infinite;
+        }
+        @keyframes marquee {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-100%); }
+        }
+        .sticky-col {
+            position: sticky;
+            left: 0;
+            background: #0f172a;
+            z-index: 10;
+        }
+        ::-webkit-scrollbar { height: 7px; width: 7px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    </style>
+</head>
+<body class="antialiased">
+    <!-- Toast Notification -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[200] flex flex-col gap-2"></div>
+
+    <!-- ANTARMUKA LOGIN DEPAN -->
+    <div id="front-login-screen" class="fixed inset-0 z-[150] flex items-center justify-center p-4" style="background: radial-gradient(circle at top left, #1e1b4b 0%, #0f172a 45%, #020617 100%);">
+        <div class="glass-card rounded-3xl w-full max-w-md p-6 sm:p-8 space-y-6 border border-slate-700/80 shadow-2xl">
+            <div class="flex flex-col items-center text-center space-y-2">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-teal-400 flex items-center justify-center shadow-lg">
+                    <i class="fa-solid fa-graduation-cap text-white text-2xl"></i>
+                </div>
+                <h1 class="text-xl font-extrabold text-white tracking-tight">SIPADU</h1>
+                <p class="text-xs text-teal-300 font-medium">Sistem Informasi Data Pokok Pendidikan</p>
+                <div id="login-cloud-badge" class="text-[11px] px-3 py-1 rounded-full bg-slate-800/80 text-slate-300 border border-slate-700 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span> Mode Lokal
+                </div>
+            </div>
+
+            <form onsubmit="submitFrontLogin(event)" class="space-y-4 text-xs">
+                <div>
+                    <label class="text-slate-300 font-semibold block mb-1.5">Masuk Sebagai</label>
+                    <select id="login-role" onchange="updateLoginFields()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-teal-400">
+                        <option value="admin">Admin (Administrator — Bisa Edit Semua Data)</option>
+                        <option value="gtk">GTK / Guru (Login NIP &amp; Password — Data Sendiri)</option>
+                        <option value="siswa">Peserta Didik (Login NISN &amp; Password — Data Sendiri)</option>
+                    </select>
+                </div>
+
+                <div id="login-pin-wrap">
+                    <label class="text-slate-300 font-semibold block mb-1.5">Password / PIN Admin</label>
+                    <input id="login-admin-pin" type="password" placeholder="Masukkan password Admin..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-indigo-400">
+                </div>
+
+                <div id="login-user-wrap" class="hidden space-y-3">
+                    <div>
+                        <label id="login-username-label" class="text-slate-300 font-semibold block mb-1.5">NIP / Nama GTK</label>
+                        <input id="login-username" type="text" placeholder="Masukkan NIP / NISN..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-teal-400">
+                    </div>
+                    <div>
+                        <label class="text-slate-300 font-semibold block mb-1.5">Password</label>
+                        <input id="login-user-pass" type="password" placeholder="Masukkan password Anda..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-teal-400">
+                    </div>
+                    <div id="login-user-hint" class="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/30 text-sky-200 text-[11px]">
+                        <i class="fa-solid fa-shield-halved mr-1"></i> Anda hanya dapat melihat <b>data Anda sendiri</b>.
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-teal-600 hover:opacity-95 text-white font-bold text-sm shadow-lg transition">
+                    <i class="fa-solid fa-right-to-bracket mr-1.5"></i> Masuk Aplikasi
+                </button>
+            </form>
+
+            <div class="pt-3 border-t border-slate-800 space-y-1.5 text-[11px] text-slate-400 text-center">
+                <div>Admin default: <code class="text-teal-300">admin123</code></div>
+                <div>GTK default: <code class="text-sky-300">NIP</code> atau <code class="text-sky-300">gtk123</code> | Siswa default: <code class="text-sky-300">NISN</code> atau <code class="text-sky-300">siswa123</code></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- APLIKASI UTAMA -->
+    <div id="main-app" class="hidden flex min-h-screen">
+        <!-- Sidebar -->
+        <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 glass-card border-r border-slate-700/60 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+            <div class="p-5 border-b border-slate-700/60 flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-teal-400 flex items-center justify-center shadow-lg">
+                    <i class="fa-solid fa-graduation-cap text-white text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-white tracking-tight text-base">SIPADU</h1>
+                    <p class="text-[11px] text-teal-300 font-medium">Data Pokok Pendidikan</p>
+                </div>
+            </div>
+            <nav class="flex-1 p-3 space-y-1.5 overflow-y-auto">
+                <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all bg-gradient-to-r from-indigo-600/80 to-teal-600/70 text-white shadow">
+                    <i class="fa-solid fa-chart-pie w-5"></i> Dashboard
+                </button>
+                <button onclick="switchTab('gtk')" data-tab="gtk" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all text-slate-300 hover:bg-slate-800/70">
+                    <i class="fa-solid fa-chalkboard-user w-5"></i> Data GTK (Guru/Tendik)
+                </button>
+                <button onclick="switchTab('siswa')" data-tab="siswa" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all text-slate-300 hover:bg-slate-800/70">
+                    <i class="fa-solid fa-user-graduate w-5"></i> Peserta Didik
+                </button>
+                <button onclick="switchTab('rombel')" data-tab="rombel" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all text-slate-300 hover:bg-slate-800/70">
+                    <i class="fa-solid fa-door-open w-5"></i> Rombel & Wali Kelas
+                </button>
+                <button onclick="switchTab('settings')" data-tab="settings" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all text-slate-300 hover:bg-slate-800/70">
+                    <i class="fa-brands fa-google-drive w-5"></i> Pengaturan & Kode.gs
+                </button>
+            </nav>
+            <div class="p-4 border-t border-slate-700/60">
+                <div id="conn-badge" class="text-[11px] px-3 py-2 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span> Mode Lokal (Demo)
+                </div>
+                <div id="role-badge" class="mt-2 text-[11px] px-3 py-2 rounded-lg bg-slate-800/80 text-slate-300 border border-slate-700 flex items-center justify-between gap-2">
+                    <span id="role-label" class="truncate"><i class="fa-solid fa-eye mr-1 text-sky-300"></i> Pengunjung</span>
+                    <button id="btn-role-toggle" onclick="logoutToFront()" class="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-semibold">Keluar</button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <div class="flex-1 lg:ml-64 flex flex-col min-w-0">
+            <!-- Top Running Text Header -->
+            <header class="sticky top-0 z-30 glass-card border-b border-slate-700/60">
+                <div class="bg-gradient-to-r from-indigo-600 via-purple-600 to-teal-600 text-white py-1.5 px-3 text-xs font-semibold flex items-center gap-3">
+                    <span class="px-2 py-0.5 rounded bg-black/25 text-[10px] uppercase tracking-wider shrink-0">Info Sekolah</span>
+                    <div class="marquee-wrap flex-1">
+                        <span id="marquee-display" class="marquee-text">Selamat Datang di Sistem Informasi Data Pokok Pendidikan (SIPADU) — SMA Negeri 1 Harapan Bangsa | Terhubung Google Drive & Spreadsheet</span>
+                    </div>
+                </div>
+                <div class="px-4 py-3 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg bg-slate-800 text-slate-200">
+                            <i class="fa-solid fa-bars"></i>
+                        </button>
+                        <div>
+                            <h2 id="page-title" class="text-base sm:text-lg font-bold text-white">Dashboard Ringkasan</h2>
+                            <p class="text-[11px] text-slate-400 hidden sm:block">Ringkasan Profil Sekolah, GTK, Peserta Didik, dan Rekapan Rombel</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="syncFromCloud(false)" class="px-3 py-2 rounded-xl bg-teal-500/20 hover:bg-teal-500/30 border border-teal-500/40 text-teal-200 text-xs font-semibold flex items-center gap-1.5">
+                            <i class="fa-solid fa-cloud-arrow-down"></i><span class="hidden sm:inline">Tarik Cloud</span>
+                        </button>
+                        <button id="btn-sync-cloud" onclick="syncToCloud(false)" class="admin-only px-3 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-200 text-xs font-semibold flex items-center gap-1.5">
+                            <i class="fa-solid fa-cloud-arrow-up"></i><span class="hidden sm:inline">Simpan Cloud</span>
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <main class="p-4 sm:p-6 space-y-6">
+                <!-- TAB: DATA SAYA (PRIBADI GTK / SISWA) -->
+                <section id="tab-personal" class="tab-section hidden space-y-5">
+                    <div class="glass-card rounded-2xl p-6 space-y-4 border border-teal-500/30">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 pb-4">
+                            <div>
+                                <h3 id="personal-title" class="text-lg font-extrabold text-white">Data Pribadi Saya</h3>
+                                <p class="text-xs text-teal-300">Anda hanya dapat melihat data milik Anda sendiri.</p>
+                            </div>
+                            <span id="personal-role-badge" class="px-3 py-1 rounded-full bg-teal-500/20 text-teal-200 border border-teal-500/40 text-xs font-bold"></span>
+                        </div>
+                        <div id="personal-content" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs"></div>
+                    </div>
+                </section>
+                <!-- TAB: DASHBOARD -->
+                <section id="tab-dashboard" class="tab-section space-y-6">
+                    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+                        <div class="xl:col-span-5 glass-card rounded-2xl p-5 flex flex-col">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-500 to-indigo-500 flex items-center justify-center text-white">
+                                        <i class="fa-solid fa-school"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-bold text-white text-sm">Profil Data Sekolah</h3>
+                                        <p class="text-[11px] text-slate-400">Identitas resmi satuan pendidikan</p>
+                                    </div>
+                                </div>
+                                <button onclick="openProfilSekolahModal()" class="admin-only px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-teal-300 text-xs font-semibold border border-slate-600/60">
+                                    <i class="fa-solid fa-pen mr-1"></i> Edit
+                                </button>
+                            </div>
+                            <div id="profil-sekolah-content" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs flex-1"></div>
+                        </div>
+
+                        <div class="xl:col-span-7 space-y-4">
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                <div class="glass-card rounded-2xl p-4 border-l-4 border-indigo-400">
+                                    <div class="text-[11px] text-slate-400">Total GTK</div>
+                                    <div id="stat-gtk" class="text-2xl font-extrabold text-white mt-1">0</div>
+                                </div>
+                                <div class="glass-card rounded-2xl p-4 border-l-4 border-teal-400">
+                                    <div class="text-[11px] text-slate-400">Peserta Didik</div>
+                                    <div id="stat-siswa" class="text-2xl font-extrabold text-white mt-1">0</div>
+                                </div>
+                                <div class="glass-card rounded-2xl p-4 border-l-4 border-purple-400">
+                                    <div class="text-[11px] text-slate-400">Rombel</div>
+                                    <div id="stat-rombel" class="text-2xl font-extrabold text-white mt-1">0</div>
+                                </div>
+                                <div class="glass-card rounded-2xl p-4 border-l-4 border-amber-400">
+                                    <div class="text-[11px] text-slate-400">Guru / Tendik</div>
+                                    <div id="stat-guru-tendik" class="text-lg font-extrabold text-white mt-1.5">0 / 0</div>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="glass-card rounded-2xl p-4 h-56 flex flex-col">
+                                    <div class="text-xs font-bold text-white mb-2">Komposisi Gender Siswa</div>
+                                    <div class="flex-1 relative"><canvas id="chart-gender"></canvas></div>
+                                </div>
+                                <div class="glass-card rounded-2xl p-4 h-56 flex flex-col">
+                                    <div class="text-xs font-bold text-white mb-2">Komposisi Agama Siswa</div>
+                                    <div class="flex-1 relative"><canvas id="chart-agama"></canvas></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass-card rounded-2xl p-5 space-y-4 admin-only">
+                        <h3 class="font-bold text-white text-sm flex items-center gap-2"><i class="fa-solid fa-key text-rose-400"></i> Ubah Password / PIN Admin (Langsung Sinkron ke Perangkat A & B)</h3>
+                        <p class="text-[11px] text-slate-400">Saat password diubah, semua menu Simpan Cloud & Tarik Data Google Drive tetap terhubung otomatis menggunakan verifikasi PIN lama/baru.</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                            <input id="pin-current" type="password" placeholder="PIN / Password saat ini" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white">
+                            <input id="pin-new" type="password" placeholder="PIN baru (min. 4 karakter)" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white">
+                            <button onclick="changeAdminPin()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold">Perbarui PIN Admin</button>
+                        </div>
+                    </div>
+
+                    <!-- Rekap Jumlah Laki-laki dan Perempuan per Rombel -->
+                    <div class="glass-card rounded-2xl p-5">
+                        <h3 class="text-sm font-bold text-white mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-table-list text-teal-400"></i> Rekap Jumlah Laki-laki & Perempuan per Rombel
+                        </h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-800/80 text-slate-200 border-b border-slate-700">
+                                        <th class="px-3 py-2.5 sticky-col">Rombel</th>
+                                        <th class="px-3 py-2.5">Wali Kelas</th>
+                                        <th class="px-3 py-2.5 text-center text-sky-300">Laki-laki (L)</th>
+                                        <th class="px-3 py-2.5 text-center text-pink-300">Perempuan (P)</th>
+                                        <th class="px-3 py-2.5 text-center text-emerald-300">Jumlah</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rekap-lp-body" class="divide-y divide-slate-800/70"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Rekap Agama per Rombel -->
+                    <div class="glass-card rounded-2xl p-5">
+                        <h3 class="text-sm font-bold text-white mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-hands-praying text-purple-400"></i> Rekap Agama per Rombel Berdasarkan Jenis Kelamin (L/P)
+                        </h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-[11px] text-center border-collapse">
+                                <thead id="rekap-agama-head" class="bg-slate-800/80 text-slate-200 border-b border-slate-700"></thead>
+                                <tbody id="rekap-agama-body" class="divide-y divide-slate-800/70"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Rekap Tingkatan Umur per Rombel -->
+                    <div class="glass-card rounded-2xl p-5">
+                        <h3 class="text-sm font-bold text-white mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-cake-candles text-amber-400"></i> Rekap Tingkatan Umur per Rombel Berdasarkan Jenis Kelamin (L/P)
+                        </h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-[11px] text-center border-collapse">
+                                <thead id="rekap-umur-head" class="bg-slate-800/80 text-slate-200 border-b border-slate-700"></thead>
+                                <tbody id="rekap-umur-body" class="divide-y divide-slate-800/70"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB: GTK -->
+                <section id="tab-gtk" class="tab-section hidden space-y-4">
+                    <div class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input id="search-gtk" oninput="renderGTKTable()" type="text" placeholder="Cari nama, NIP, mapel..." class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white w-56 focus:outline-none focus:border-teal-400">
+                            <select id="filter-gtk-jenis" onchange="renderGTKTable()" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-teal-400">
+                                <option value="">Semua GTK</option>
+                                <option value="Guru">Guru</option>
+                                <option value="Tendik">Tendik</option>
+                            </select>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="downloadTemplateGTK()" class="admin-only px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-600"><i class="fa-solid fa-file-arrow-down mr-1"></i> Template Excel</button>
+                            <label class="admin-only px-3 py-2 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/40 text-emerald-300 text-xs font-semibold border border-emerald-500/40 cursor-pointer">
+                                <i class="fa-solid fa-file-import mr-1"></i> Impor Excel
+                                <input type="file" accept=".xlsx,.xls,.csv" onchange="importGTKExcel(event)" class="hidden">
+                            </label>
+                            <button onclick="exportGTKExcel()" class="px-3 py-2 rounded-xl bg-sky-600/25 hover:bg-sky-600/40 text-sky-300 text-xs font-semibold border border-sky-500/40"><i class="fa-solid fa-file-export mr-1"></i> Ekspor</button>
+                            <button onclick="exportGTKPdfLandscape()" class="px-3 py-2 rounded-xl bg-rose-600/25 hover:bg-rose-600/40 text-rose-300 text-xs font-semibold border border-rose-500/40"><i class="fa-solid fa-file-pdf mr-1"></i> PDF Landscape</button>
+                            <button onclick="openGTKModal()" class="admin-only px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-teal-600 hover:opacity-90 text-white text-xs font-semibold shadow"><i class="fa-solid fa-plus mr-1"></i> Tambah GTK</button>
+                        </div>
+                    </div>
+
+                    <div class="glass-card rounded-2xl overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="bg-slate-900/90 text-slate-300 border-b border-slate-700/60">
+                                        <th class="px-3 py-3 font-semibold whitespace-nowrap">No</th>
+                                        <th class="px-3 py-3 font-semibold whitespace-nowrap">Nama Lengkap</th>
+                                        <th class="px-3 py-3 font-semibold whitespace-nowrap">JK</th>
+                                        <th class="px-3 py-3 font-semibold whitespace-nowrap">NIP / NIPPK</th>
+                                        <th class="px-3 py-3 font-semibold whitespace-nowrap">No. Karpeg</th>
+                                        <th class="px-3 py-3 font-semibold whitespace-nowrap">Tempat, Tgl Lahir</th>
+                                        <th class="px-3 py-3 font-semibold whitespace-nowrap">Golongan / Pangkat</th>
+                                        <th class="px-3 py-3 font-semibold whitespace-nowrap">Pangkat TMT</th>
+                                        <th class="px-3 py-3 font-semibold whitespace-nowrap">Jabatan</th>
+                                        <th class="px-3 py-3 font-semibold whitespace-nowrap">Jabatan TMT</th>
+                                        <th class="px-3 py-3 font-semibold whitespace-nowrap">MK Seluruhnya</th>
+                                        <th class="px-3 py-3 font-semibold whitespace-nowrap">MK Golongan</th>
+                                        <th class="px-3 py-3 font-semibold whitespace-nowrap">Pendidikan Terakhir</th>
+                                        <th class="px-3 py-3 font-semibold whitespace-nowrap">Tingkat Ijazah</th>
+                                        <th class="px-3 py-3 font-semibold whitespace-nowrap">Jurusan (Guru)</th>
+                                        <th class="px-3 py-3 font-semibold whitespace-nowrap">Tahun Lulus</th>
+                                        <th class="px-3 py-3 font-semibold whitespace-nowrap">Mapel (Guru)</th>
+                                        <th class="px-3 py-3 font-semibold whitespace-nowrap">Mulai Bekerja (TMT)</th>
+                                        <th class="px-3 py-3 font-semibold whitespace-nowrap">Usia TMT</th>
+                                        <th class="px-3 py-3 font-semibold text-right whitespace-nowrap">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="table-gtk-body" class="divide-y divide-slate-800/60 text-slate-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB: PESERTA DIDIK -->
+                <section id="tab-siswa" class="tab-section hidden space-y-4">
+                    <div class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input id="search-siswa" oninput="renderSiswaTable()" type="text" placeholder="Cari nama, NIS, NISN, NIK, tempat lahir..." class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white w-60 focus:outline-none focus:border-teal-400">
+                            <select id="filter-siswa-rombel" onchange="renderSiswaTable()" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-teal-400">
+                                <option value="">Semua Rombel</option>
+                            </select>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="downloadTemplateSiswa()" class="admin-only px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-600"><i class="fa-solid fa-file-arrow-down mr-1"></i> Template Excel</button>
+                            <label class="admin-only px-3 py-2 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/40 text-emerald-300 text-xs font-semibold border border-emerald-500/40 cursor-pointer">
+                                <i class="fa-solid fa-file-import mr-1"></i> Impor Excel
+                                <input type="file" accept=".xlsx,.xls,.csv" onchange="importSiswaExcel(event)" class="hidden">
+                            </label>
+                            <button onclick="exportSiswaExcel()" class="px-3 py-2 rounded-xl bg-sky-600/25 hover:bg-sky-600/40 text-sky-300 text-xs font-semibold border border-sky-500/40"><i class="fa-solid fa-file-export mr-1"></i> Ekspor</button>
+                            <button onclick="exportSiswaPdfLandscape()" class="px-3 py-2 rounded-xl bg-rose-600/25 hover:bg-rose-600/40 text-rose-300 text-xs font-semibold border border-rose-500/40"><i class="fa-solid fa-file-pdf mr-1"></i> PDF Landscape</button>
+                            <button onclick="openSiswaModal()" class="admin-only px-3 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-indigo-600 hover:opacity-90 text-white text-xs font-semibold shadow"><i class="fa-solid fa-plus mr-1"></i> Tambah Siswa</button>
+                        </div>
+                    </div>
+
+                    <div class="glass-card rounded-2xl overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="bg-slate-900/90 text-slate-300 border-b border-slate-700/60">
+                                        <th class="px-3 py-3 font-semibold">Siswa</th>
+                                        <th class="px-3 py-3 font-semibold">NIS / NISN</th>
+                                        <th class="px-3 py-3 font-semibold">JK</th>
+                                        <th class="px-3 py-3 font-semibold">Tempat, Tgl Lahir</th>
+                                        <th class="px-3 py-3 font-semibold">Agama</th>
+                                        <th class="px-3 py-3 font-semibold">Rombel</th>
+                                        <th class="px-3 py-3 font-semibold">Orang Tua</th>
+                                        <th class="px-3 py-3 font-semibold text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="table-siswa-body" class="divide-y divide-slate-800/60 text-slate-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB: ROMBEL -->
+                <section id="tab-rombel" class="tab-section hidden space-y-4">
+                    <div class="glass-card rounded-2xl p-4 flex items-center justify-between gap-3">
+                        <h3 class="text-sm font-bold text-white">Manajemen Ruang Kelas (Rombel) & Wali Kelas</h3>
+                        <button onclick="openRombelModal()" class="admin-only px-3 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-semibold shadow"><i class="fa-solid fa-plus mr-1"></i> Tambah Rombel</button>
+                    </div>
+                    <div id="rombel-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+                </section>
+
+                <!-- TAB: PENGATURAN & KODE.GS -->
+                <section id="tab-settings" class="tab-section hidden space-y-5">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                        <div class="glass-card rounded-2xl p-5 space-y-4">
+                            <h3 class="font-bold text-white text-sm flex items-center gap-2"><i class="fa-brands fa-google-drive text-teal-400"></i> Koneksi Google Apps Script (Web App URL)</h3>
+                            <input id="input-gas-url" type="url" placeholder="https://script.google.com/macros/s/..../exec" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-teal-400">
+                            <div id="drive-info-box" class="text-[11px] text-slate-400 bg-slate-900/70 border border-slate-800 rounded-xl p-3 space-y-1">
+                                <div>Folder Foto Drive: <a id="drive-foto-link" href="#" target="_blank" class="text-teal-300 underline">Belum tersinkron</a></div>
+                                <div>Folder Backup Drive: <a id="drive-backup-link" href="#" target="_blank" class="text-indigo-300 underline">Belum tersinkron</a></div>
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="saveGasUrl()" class="admin-only px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold">Simpan URL</button>
+                                <button onclick="syncFromCloud(false)" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-600">Tes & Tarik Data</button>
+                            </div>
+                        </div>
+                        <div class="glass-card rounded-2xl p-5 space-y-4">
+                            <h3 class="font-bold text-white text-sm flex items-center gap-2"><i class="fa-solid fa-bullhorn text-amber-400"></i> Teks Running Text (Marquee)</h3>
+                            <input id="input-marquee-text" type="text" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400">
+                            <button onclick="saveIdentitySettings()" class="admin-only px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Simpan Running Text</button>
+                        </div>
+                    </div>
+
+                    <div class="glass-card rounded-2xl p-5 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-bold text-white text-sm">Salinan Backend <code>Code.gs</code> Terbaru (Google Sheets & Drive)</h3>
+                            <button onclick="copyGasCode()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"><i class="fa-regular fa-copy mr-1"></i> Salin Kode.gs</button>
+                        </div>
+                        <p class="text-xs text-slate-400">Tempel kode ini ke Google Spreadsheet → Ekstensi → Apps Script, lalu Deploy sebagai Web App (Jalankan sebagai: Saya, Akses: Siapa saja).</p>
+                        <textarea id="gas-code-area" readonly rows="12" class="w-full p-3 rounded-xl bg-slate-950 border border-slate-700 font-mono text-[11px] text-teal-200"></textarea>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- MODAL: PROFIL SEKOLAH -->
+    <div id="modal-profil" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <form onsubmit="saveProfilSekolah(event)" class="glass-card rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+                <h3 class="font-bold text-white">Edit Profil Data Sekolah</h3>
+                <button type="button" onclick="closeModal('modal-profil')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div><label class="text-slate-300 block mb-1">Nama Sekolah</label><input id="pf-nama" required class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">NPSN</label><input id="pf-npsn" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Bentuk Pendidikan</label><input id="pf-bentuk" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Kurikulum</label><input id="pf-kurikulum" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Kecamatan</label><input id="pf-kecamatan" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Kabupaten / Kota</label><input id="pf-kabupaten" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Provinsi</label><input id="pf-provinsi" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Nama Kepala Sekolah</label><input id="pf-kepsek" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div class="sm:col-span-2"><label class="text-slate-300 block mb-1">Alamat Sekolah</label><input id="pf-alamat" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div class="sm:col-span-2"><label class="text-slate-300 block mb-1">Website Sekolah</label><input id="pf-web" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-700">
+                <button type="button" onclick="closeModal('modal-profil')" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs font-semibold">Batal</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold">Simpan Profil</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- MODAL: GTK -->
+    <div id="modal-gtk" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <form onsubmit="saveGTK(event)" class="glass-card rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+                <h3 id="modal-gtk-title" class="font-bold text-white">Tambah Data GTK</h3>
+                <button type="button" onclick="closeModal('modal-gtk')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <input type="hidden" id="gtk-id">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                <div><label class="text-slate-300 block mb-1">1. Nomor Urut</label><input id="gtk-noUrut" type="number" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div class="sm:col-span-2"><label class="text-slate-300 block mb-1">2. Nama Lengkap *</label><input id="gtk-nama" required class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">3. Jenis Kelamin</label><select id="gtk-jk" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"><option value="L">L</option><option value="P">P</option></select></div>
+                <div><label class="text-slate-300 block mb-1">4. NIP / NIPPK</label><input id="gtk-nip" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">5. No. Karpeg</label><input id="gtk-noKarpeg" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">6. Tempat Lahir</label><input id="gtk-tempatLahir" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">7. Tanggal Lahir</label><input id="gtk-tglLahir" type="date" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">8. Golongan / Pangkat Nama</label><input id="gtk-gol" placeholder="Contoh: III/d - Penata Tk.I" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">9. Pangkat TMT</label><input id="gtk-tmtGol" type="date" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">10. Jabatan Nama</label><input id="gtk-jabatan" placeholder="Guru Madya / Staf TU" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">11. Jabatan TMT</label><input id="gtk-tmtJabatan" type="date" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">12. Masa Kerja Seluruhnya</label><input id="gtk-masaKerjaSeluruhnya" placeholder="12 th 4 bln" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">13. Masa Kerja Golongan</label><input id="gtk-masaKerjaGolongan" placeholder="4 th 2 bln" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div>
+                    <label class="text-slate-300 block mb-1">14. Pendidikan Terakhir</label>
+                    <select id="gtk-pendidikan" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white">
+                        <option>SD</option><option>SMP</option><option>SMA/SMK</option><option>D3</option><option selected>S1</option><option>S2</option><option>S3</option>
+                    </select>
+                </div>
+                <div><label class="text-slate-300 block mb-1">15. Tingkat Ijazah</label><input id="gtk-tingkatIjazah" placeholder="Sarjana / Magister" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">16. Jurusan (Khusus Guru)</label><input id="gtk-prodiS1" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">17. Tahun Lulus</label><input id="gtk-tahunLulus" type="number" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">18. Mapel yang Diajarkan (Guru)</label><input id="gtk-mapel" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">19. Mulai Bekerja di Sekolah (TMT)</label><input id="gtk-tmt" type="date" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">20. Usia Tahun & Bulan TMT</label><input id="gtk-usiaTmt" placeholder="Contoh: 8 th 5 bln" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Jenis GTK</label><select id="gtk-jenis" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"><option value="Guru">Guru</option><option value="Tendik">Tendik</option></select></div>
+                <div><label class="text-slate-300 block mb-1">Status Pegawai</label><input id="gtk-status" placeholder="PNS / PPPK / Honorer" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-amber-300 block mb-1">Password Login GTK</label><input id="gtk-password" type="text" placeholder="Kosong = NIP / gtk123" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-amber-500/50 text-white"></div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-700">
+                <button type="button" onclick="closeModal('modal-gtk')" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs font-semibold">Batal</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Simpan GTK</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- MODAL: SISWA -->
+    <div id="modal-siswa" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <form onsubmit="saveSiswa(event)" class="glass-card rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+                <h3 id="modal-siswa-title" class="font-bold text-white">Tambah Peserta Didik</h3>
+                <button type="button" onclick="closeModal('modal-siswa')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <input type="hidden" id="siswa-id">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                <div><label class="text-slate-300 block mb-1">NIS</label><input id="siswa-nis" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">NISN</label><input id="siswa-nisn" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Nama Siswa *</label><input id="siswa-nama" required class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Tempat Lahir</label><input id="siswa-tempatLahir" placeholder="Contoh: Pontianak" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Tanggal Lahir</label><input id="siswa-tglLahir" type="date" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Jenis Kelamin</label><select id="siswa-jk" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"><option value="L">L</option><option value="P">P</option></select></div>
+                <div><label class="text-slate-300 block mb-1">NIK</label><input id="siswa-nik" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div>
+                    <label class="text-slate-300 block mb-1">Agama</label>
+                    <select id="siswa-agama" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white">
+                        <option>Islam</option><option>Kristen</option><option>Katolik</option><option>Hindu</option><option>Buddha</option><option>Konghucu</option>
+                    </select>
+                </div>
+                <div><label class="text-slate-300 block mb-1">Rombel Saat Ini</label><select id="siswa-rombel" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></select></div>
+                <div><label class="text-slate-300 block mb-1">Jumlah Saudara</label><input id="siswa-saudara" type="number" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div class="sm:col-span-2 lg:col-span-2"><label class="text-slate-300 block mb-1">Alamat</label><input id="siswa-alamat" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Nama Ayah</label><input id="siswa-ayah" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Pekerjaan Ayah</label><input id="siswa-pekAyah" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Pendidikan Ayah</label><input id="siswa-pendAyah" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Nama Ibu</label><input id="siswa-ibu" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Pekerjaan Ibu</label><input id="siswa-pekIbu" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Pendidikan Ibu</label><input id="siswa-pendIbu" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Penghasilan Orang Tua</label><input id="siswa-penghasilan" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Link Foto Google Drive</label><input id="siswa-foto" placeholder="https://drive.google.com/file/d/.../view" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-amber-300 block mb-1">Password Login Siswa</label><input id="siswa-password" type="text" placeholder="Kosong = NISN / siswa123" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-amber-500/50 text-white"></div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-700">
+                <button type="button" onclick="closeModal('modal-siswa')" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs font-semibold">Batal</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold">Simpan Siswa</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- MODAL: ROMBEL -->
+    <div id="modal-rombel" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <form onsubmit="saveRombel(event)" class="glass-card rounded-2xl w-full max-w-md p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+                <h3 class="font-bold text-white text-sm">Tambah / Edit Rombel</h3>
+                <button type="button" onclick="closeModal('modal-rombel')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <input type="hidden" id="rombel-id">
+            <div class="space-y-3 text-xs">
+                <div><label class="text-slate-300 block mb-1">Nama Rombel *</label><input id="rombel-nama" required placeholder="Contoh: XII-IPA-1" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Tingkat</label><input id="rombel-tingkat" placeholder="X / XI / XII" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+                <div><label class="text-slate-300 block mb-1">Wali Kelas</label><input id="rombel-waliKelas" placeholder="Nama Wali Kelas" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white"></div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-700">
+                <button type="button" onclick="closeModal('modal-rombel')" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs font-semibold">Batal</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold">Simpan Rombel</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- MODAL: DETAIL PROFIL SISWA -->
+    <div id="modal-view-siswa" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-card rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+                <h3 class="font-bold text-white text-sm">Profil Lengkap Peserta Didik</h3>
+                <button type="button" onclick="closeModal('modal-view-siswa')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="view-siswa-content" class="space-y-3 text-xs text-slate-200"></div>
+            <div class="flex justify-end pt-2 border-t border-slate-700">
+                <button type="button" onclick="closeModal('modal-view-siswa')" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs font-semibold">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'sipadu_data_v5';
+        const GAS_URL_KEY = 'sipadu_gas_url';
+        // URL Google Apps Script Web App aktif
+        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyhq87HWmg09Wm1paY0Bh2KYRrj6ToaNc5LqgxEKSaEV9bZMMVTFRlhht0IdQq3l0T_/exec';
+        const SESSION_ROLE_KEY = 'sipadu_role_session_v6';
+        const SESSION_USER_ID_KEY = 'sipadu_user_id_session_v6';
+        const ADMIN_SESSION_KEY = 'sipadu_admin_pin_session_v5';
+        const LOCAL_FALLBACK_PIN = 'admin123';
+
+        let lastCloudAdminPin = null;
+        let chartGender = null;
+        let chartAgama = null;
+
+        function getGasUrl() {
+            return (localStorage.getItem(GAS_URL_KEY) || DEFAULT_GAS_URL || '').trim();
+        }
+        const AGAMA_LIST = ['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'];
+
+        const DEFAULT_DATA = {
+            adminPass: LOCAL_FALLBACK_PIN,
+            profilSekolah: {
+                nama: 'SMA Negeri 1 Harapan Bangsa',
+                npsn: '30100123',
+                bentuk: 'SMA',
+                kecamatan: 'Pontianak Kota',
+                kabupaten: 'Kota Pontianak',
+                provinsi: 'Kalimantan Barat',
+                kepsek: 'Drs. Ahmad Wijaya, M.Pd.',
+                alamat: 'Jl. Pendidikan No. 1',
+                web: 'https://sman1harapan.sch.id',
+                kurikulum: 'Kurikulum Merdeka',
+                marquee: 'Selamat Datang di Sistem Informasi Data Pokok Pendidikan (SIPADU) — SMA Negeri 1 Harapan Bangsa | Terhubung Google Drive & Spreadsheet'
+            },
+            gtk: [
+                { id: 'g1', noUrut: '1', nama: 'Budi Santoso, S.Pd.', jk: 'L', nip: '198001012005011001', noKarpeg: 'J123456', tempatLahir: 'Pontianak', tglLahir: '1980-01-01', gol: 'IV/a - Pembina', tmtGol: '2021-04-01', jabatan: 'Guru Madya', tmtJabatan: '2021-04-01', masaKerjaSeluruhnya: '21 th 11 bln', masaKerjaGolongan: '5 th 8 bln', pendidikan: 'S1', tingkatIjazah: 'Sarjana', prodiS1: 'Pendidikan Matematika', tahunLulus: '2003', mapel: 'Matematika', tmt: '2005-01-01', usiaTmt: '21 th 11 bln', jenis: 'Guru', status: 'PNS' }
+            ],
+            rombel: [
+                { id: 'r1', nama: 'X-A', tingkat: 'X', waliKelas: 'Budi Santoso, S.Pd.' },
+                { id: 'r2', nama: 'X-B', tingkat: 'X', waliKelas: 'Siti Rahmawati, S.Pd.' },
+                { id: 'r3', nama: 'XI-A', tingkat: 'XI', waliKelas: 'Dewi Kusuma, M.Pd.' }
+            ],
+            siswa: [
+                { id: 's1', nis: '2026001', nisn: '0091112221', nama: 'Andi Saputra', tempatLahir: 'Pontianak', tglLahir: '2010-05-14', jk: 'L', nik: '6171011405100001', agama: 'Islam', alamat: 'Jl. Merdeka No. 10', ayah: 'Hendra', ibu: 'Dewi', pekAyah: 'Wiraswasta', pekIbu: 'IRT', pendAyah: 'SMA', pendIbu: 'SMA', penghasilan: 'Rp 4.000.000', saudara: '2', rombel: 'X-A', foto: '' },
+                { id: 's2', nis: '2026002', nisn: '0091112222', nama: 'Citra Lestari', tempatLahir: 'Singkawang', tglLahir: '2010-09-20', jk: 'P', nik: '6171012009100002', agama: 'Kristen', alamat: 'Jl. Ahmad Yani No. 5', ayah: 'Yohanes', ibu: 'Maria', pekAyah: 'PNS', pekIbu: 'Guru', pendAyah: 'S1', pendIbu: 'S1', penghasilan: 'Rp 8.000.000', saudara: '1', rombel: 'X-A', foto: '' },
+                { id: 's3', nis: '2026003', nisn: '0091112223', nama: 'Rizky Ramadhan', tempatLahir: 'Pontianak', tglLahir: '2009-03-11', jk: 'L', nik: '6171011103090003', agama: 'Islam', alamat: 'Jl. Gajah Mada No. 12', ayah: 'Surya', ibu: 'Rani', pekAyah: 'Karyawan', pekIbu: 'Pedagang', pendAyah: 'D3', pendIbu: 'SMA', penghasilan: 'Rp 5.500.000', saudara: '3', rombel: 'X-B', foto: '' },
+                { id: 's4', nis: '2026004', nisn: '0091112224', nama: 'Putri Ananda', tempatLahir: 'Kubu Raya', tglLahir: '2009-11-02', jk: 'P', nik: '6171010211090004', agama: 'Katolik', alamat: 'Jl. Tanjungpura No. 88', ayah: 'Anton', ibu: 'Siska', pekAyah: 'Wiraswasta', pekIbu: 'IRT', pendAyah: 'S1', pendIbu: 'SMA', penghasilan: 'Rp 6.000.000', saudara: '1', rombel: 'XI-A', foto: '' }
+            ]
+        };
+
+        let appData = loadData();
+        function loadData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) return JSON.parse(raw);
+            } catch (e) {}
+            return JSON.parse(JSON.stringify(DEFAULT_DATA));
+        }
+
+        function saveData(autoSync = false) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            if (autoSync && getGasUrl() && isAdminLoggedIn()) {
+                syncToCloud(true);
+            }
+        }
+
+        function showToast(msg, type = 'success') {
+            const box = document.getElementById('toast-container');
+            const color = type === 'error' ? 'bg-rose-600/90 border-rose-400' : (type === 'info' ? 'bg-indigo-600/90 border-indigo-400' : 'bg-teal-600/90 border-teal-400');
+            const el = document.createElement('div');
+            el.className = `px-4 py-2.5 rounded-xl text-white text-xs font-semibold shadow-lg border ${color}`;
+            el.textContent = msg;
+            box.appendChild(el);
+            setTimeout(() => el.remove(), 3200);
+        }
+
+        function toggleSidebar() { document.getElementById('sidebar').classList.toggle('-translate-x-full'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+        // ROLE & FRONT LOGIN
+        function getCurrentRole() { return sessionStorage.getItem(SESSION_ROLE_KEY) || ''; }
+        function getAdminPin() { return sessionStorage.getItem(ADMIN_SESSION_KEY) || ''; }
+        function isAdminLoggedIn() { return getCurrentRole() === 'admin' && Boolean(getAdminPin()); }
+
+        function getLoggedUserId() { return sessionStorage.getItem(SESSION_USER_ID_KEY) || ''; }
+
+        function updateLoginFields() {
+            const role = document.getElementById('login-role').value;
+            const pinWrap = document.getElementById('login-pin-wrap');
+            const userWrap = document.getElementById('login-user-wrap');
+            const uLabel = document.getElementById('login-username-label');
+            const uInput = document.getElementById('login-username');
+            const uHint = document.getElementById('login-user-hint');
+
+            if (role === 'admin') {
+                pinWrap.classList.remove('hidden');
+                userWrap.classList.add('hidden');
+            } else {
+                pinWrap.classList.add('hidden');
+                userWrap.classList.remove('hidden');
+                if (role === 'gtk') {
+                    uLabel.textContent = 'NIP / No. Karpeg / Nama GTK';
+                    uInput.placeholder = 'Masukkan NIP / Nama GTK...';
+                    uHint.innerHTML = '<i class="fa-solid fa-shield-halved mr-1"></i> Password default: <b>NIP Anda</b> atau <b>gtk123</b> (jika belum diatur Admin). Anda hanya dapat melihat data Anda sendiri.';
+                } else {
+                    uLabel.textContent = 'NISN / NIS / NIK Siswa';
+                    uInput.placeholder = 'Masukkan NISN / NIS / NIK...';
+                    uHint.innerHTML = '<i class="fa-solid fa-shield-halved mr-1"></i> Password default: <b>NISN Anda</b> atau <b>siswa123</b> (jika belum diatur Admin). Anda hanya dapat melihat data Anda sendiri.';
+                }
+            }
+        }
+
+        async function submitFrontLogin(e) {
+            e.preventDefault();
+            const role = document.getElementById('login-role').value;
+
+            if (role === 'admin') {
+                const pin = document.getElementById('login-admin-pin').value.trim();
+                if (!pin) return showToast('Masukkan password/PIN Admin.', 'error');
+
+                const gasUrl = getGasUrl();
+                if (gasUrl) {
+                    try {
+                        const res = await fetch(gasUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            redirect: 'follow',
+                            body: JSON.stringify({ action: 'verifyAdmin', adminPin: pin })
+                        });
+                        const json = await res.json();
+                        if (json.status === 'success' && json.isAdmin) {
+                            sessionStorage.setItem(SESSION_ROLE_KEY, 'admin');
+                            sessionStorage.setItem(ADMIN_SESSION_KEY, pin);
+                            sessionStorage.removeItem(SESSION_USER_ID_KEY);
+                            lastCloudAdminPin = pin;
+                            appData.adminPass = pin;
+                            saveData(false);
+                            enterApp();
+                            showToast('Login Admin berhasil (terhubung Cloud)!');
+                            return;
+                        }
+                        showToast(json.message || 'Password Admin salah!', 'error');
+                        return;
+                    } catch (err) {
+                        showToast('Koneksi Cloud gagal, memeriksa password lokal...', 'info');
+                    }
+                }
+
+                const validLocal = appData.adminPass || LOCAL_FALLBACK_PIN;
+                if (pin === validLocal) {
+                    sessionStorage.setItem(SESSION_ROLE_KEY, 'admin');
+                    sessionStorage.setItem(ADMIN_SESSION_KEY, pin);
+                    sessionStorage.removeItem(SESSION_USER_ID_KEY);
+                    lastCloudAdminPin = pin;
+                    enterApp();
+                    showToast('Login Admin berhasil (Mode Lokal)!');
+                } else {
+                    showToast('Password Admin salah!', 'error');
+                }
+                return;
+            }
+
+            // Login GTK atau Siswa dengan username + password masing-masing
+            const uname = (document.getElementById('login-username').value || '').trim().toLowerCase();
+            const upass = (document.getElementById('login-user-pass').value || '').trim();
+            if (!uname || !upass) return showToast('Masukkan username dan password Anda.', 'error');
+
+            if (role === 'gtk') {
+                const found = (appData.gtk || []).find(g => {
+                    const nip = String(g.nip || '').trim().toLowerCase();
+                    const karpeg = String(g.noKarpeg || '').trim().toLowerCase();
+                    const nama = String(g.nama || '').trim().toLowerCase();
+                    return (nip && nip === uname) || (karpeg && karpeg === uname) || (nama && nama === uname);
+                });
+                if (!found) return showToast('Data GTK tidak ditemukan. Periksa NIP/No. Karpeg/Nama Anda.', 'error');
+                const customPass = String(found.password || '').trim();
+                const expectedPass = customPass || String(found.nip || '').trim() || 'gtk123';
+                if (upass !== expectedPass) return showToast('Password GTK salah!', 'error');
+
+                sessionStorage.setItem(SESSION_ROLE_KEY, 'gtk');
+                sessionStorage.setItem(SESSION_USER_ID_KEY, found.id);
+                sessionStorage.removeItem(ADMIN_SESSION_KEY);
+                enterApp();
+                showToast('Selamat datang, ' + (found.nama || 'GTK') + '!');
+                return;
+            }
+
+            if (role === 'siswa') {
+                const found = (appData.siswa || []).find(s => {
+                    const nisn = String(s.nisn || '').trim().toLowerCase();
+                    const nis = String(s.nis || '').trim().toLowerCase();
+                    const nik = String(s.nik || '').trim().toLowerCase();
+                    return (nisn && nisn === uname) || (nis && nis === uname) || (nik && nik === uname);
+                });
+                if (!found) return showToast('Data Siswa tidak ditemukan. Periksa NISN/NIS/NIK Anda.', 'error');
+                const customPass = String(found.password || '').trim();
+                const expectedPass = customPass || String(found.nisn || '').trim() || 'siswa123';
+                if (upass !== expectedPass) return showToast('Password Siswa salah!', 'error');
+
+                sessionStorage.setItem(SESSION_ROLE_KEY, 'siswa');
+                sessionStorage.setItem(SESSION_USER_ID_KEY, found.id);
+                sessionStorage.removeItem(ADMIN_SESSION_KEY);
+                enterApp();
+                showToast('Selamat datang, ' + (found.nama || 'Peserta Didik') + '!');
+                return;
+            }
+        }
+
+        function renderPersonalView() {
+            const role = getCurrentRole();
+            const uid = getLoggedUserId();
+            const titleEl = document.getElementById('personal-title');
+            const badgeEl = document.getElementById('personal-role-badge');
+            const contentEl = document.getElementById('personal-content');
+            if (!contentEl) return;
+
+            if (role === 'gtk') {
+                const g = (appData.gtk || []).find(x => x.id === uid);
+                if (!g) { contentEl.innerHTML = '<div class="col-span-full text-rose-300">Data GTK tidak ditemukan.</div>'; return; }
+                titleEl.textContent = g.nama || 'Data Pribadi GTK';
+                badgeEl.textContent = (g.jenis || 'GTK') + ' • Hanya Data Sendiri';
+                const fields = [
+                    ['Nama Lengkap', g.nama], ['Jenis Kelamin', g.jk], ['NIP / NIPPK', g.nip], ['No. Karpeg', g.noKarpeg],
+                    ['Tempat, Tgl Lahir', [g.tempatLahir, g.tglLahir ? formatTanggalID(g.tglLahir) : ''].filter(Boolean).join(', ')],
+                    ['Golongan / Pangkat', g.gol], ['Pangkat TMT', formatTanggalID(g.tmtGol)],
+                    ['Jabatan', g.jabatan], ['Jabatan TMT', formatTanggalID(g.tmtJabatan)],
+                    ['MK Seluruhnya', g.masaKerjaSeluruhnya], ['MK Golongan', g.masaKerjaGolongan],
+                    ['Pendidikan Terakhir', g.pendidikan], ['Tingkat Ijazah', g.tingkatIjazah],
+                    ['Jurusan', g.prodiS1], ['Tahun Lulus', g.tahunLulus], ['Mapel', g.mapel],
+                    ['Mulai Bekerja (TMT)', formatTanggalID(g.tmt)], ['Usia TMT', g.usiaTmt], ['Status Pegawai', g.status]
+                ];
+                contentEl.innerHTML = fields.map(([k, v]) => `<div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800"><div class="text-[10px] uppercase tracking-wider text-slate-400">${k}</div><div class="font-semibold text-white mt-0.5 break-words">${v || '-'}</div></div>`).join('');
+            } else if (role === 'siswa') {
+                const s = (appData.siswa || []).find(x => x.id === uid);
+                if (!s) { contentEl.innerHTML = '<div class="col-span-full text-rose-300">Data Siswa tidak ditemukan.</div>'; return; }
+                titleEl.textContent = s.nama || 'Data Pribadi Peserta Didik';
+                badgeEl.textContent = 'Rombel ' + (s.rombel || '-') + ' • Hanya Data Sendiri';
+                const foto = convertDriveUrl(s.foto);
+                const photoHtml = foto ? `<div class="col-span-full flex justify-center pb-2"><img src="${foto}" class="w-28 h-28 rounded-2xl object-cover border-2 border-teal-400"></div>` : '';
+                const fields = [
+                    ['Nama Lengkap', s.nama], ['NIS', s.nis], ['NISN', s.nisn], ['NIK', s.nik],
+                    ['Jenis Kelamin', s.jk], ['Agama', s.agama], ['Rombel', s.rombel],
+                    ['Tempat, Tgl Lahir', [s.tempatLahir, s.tglLahir ? formatTanggalID(s.tglLahir) : ''].filter(Boolean).join(', ')],
+                    ['Alamat', s.alamat], ['Jumlah Saudara', s.saudara],
+                    ['Nama Ayah', s.ayah], ['Pekerjaan Ayah', s.pekAyah], ['Pendidikan Ayah', s.pendAyah],
+                    ['Nama Ibu', s.ibu], ['Pekerjaan Ibu', s.pekIbu], ['Pendidikan Ibu', s.pendIbu],
+                    ['Penghasilan Orang Tua', s.penghasilan]
+                ];
+                contentEl.innerHTML = photoHtml + fields.map(([k, v]) => `<div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800"><div class="text-[10px] uppercase tracking-wider text-slate-400">${k}</div><div class="font-semibold text-white mt-0.5 break-words">${v || '-'}</div></div>`).join('');
+            }
+        }
+
+        function enterApp() {
+            document.getElementById('front-login-screen').classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+            refreshAll();
+            if (isAdminLoggedIn()) switchTab('dashboard');
+            else switchTab('personal');
+        }
+
+        function logoutToFront() {
+            sessionStorage.removeItem(SESSION_ROLE_KEY);
+            sessionStorage.removeItem(ADMIN_SESSION_KEY);
+            sessionStorage.removeItem(SESSION_USER_ID_KEY);
+            document.getElementById('login-admin-pin').value = '';
+            const lu = document.getElementById('login-username'); if (lu) lu.value = '';
+            const lp = document.getElementById('login-user-pass'); if (lp) lp.value = '';
+            document.getElementById('main-app').classList.add('hidden');
+            document.getElementById('front-login-screen').classList.remove('hidden');
+            showToast('Anda telah keluar.', 'info');
+        }
+
+        function requireAdmin() {
+            if (isAdminLoggedIn()) return true;
+            showToast('Akses Ditolak: Fitur ini khusus Admin.', 'error');
+            return false;
+        }
+
+        function applyRoleUI() {
+            const admin = isAdminLoggedIn();
+            const role = getCurrentRole();
+            const label = document.getElementById('role-label');
+            const roleTextMap = {
+                admin: '<i class="fa-solid fa-shield-halved mr-1 text-emerald-400"></i> Admin (Edit)',
+                gtk: '<i class="fa-solid fa-chalkboard-user mr-1 text-sky-300"></i> GTK (Pribadi)',
+                siswa: '<i class="fa-solid fa-user-graduate mr-1 text-sky-300"></i> Siswa (Pribadi)'
+            };
+            if (label) label.innerHTML = roleTextMap[role] || 'User';
+            document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !admin));
+            // Sembunyikan menu navigasi lain untuk GTK & Siswa sehingga hanya melihat Data Pribadi
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.toggle('hidden', !admin);
+            });
+            // Sembunyikan tombol Tarik Cloud di header untuk non-admin
+            const pullBtn = document.querySelector('button[onclick="syncFromCloud(false)"]');
+            if (pullBtn) pullBtn.classList.toggle('hidden', !admin);
+            if (!admin) renderPersonalView();
+        }
+
+        function switchTab(tab) {
+            if (!isAdminLoggedIn()) tab = 'personal';
+            document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
+            const target = document.getElementById('tab-' + tab);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tab) {
+                    btn.className = 'nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all bg-gradient-to-r from-indigo-600/80 to-teal-600/70 text-white shadow';
+                } else {
+                    btn.className = 'nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all text-slate-300 hover:bg-slate-800/70';
+                }
+            });
+
+            const titles = {
+                dashboard: 'Dashboard Ringkasan',
+                gtk: 'Data GTK (Guru & Tendik)',
+                siswa: 'Data Peserta Didik',
+                rombel: 'Rombel & Wali Kelas',
+                settings: 'Pengaturan & Kode.gs'
+            };
+            document.getElementById('page-title').textContent = titles[tab] || 'Dashboard';
+            if (window.innerWidth < 1024) document.getElementById('sidebar').classList.add('-translate-x-full');
+        }
+
+        // UBAH PASSWORD ADMIN — LANGSUNG SINKRON KE CLOUD & PERANGKAT A/B
+        async function changeAdminPin() {
+            if (!requireAdmin()) return;
+            const currentPin = document.getElementById('pin-current').value.trim();
+            const newPin = document.getElementById('pin-new').value.trim();
+            if (!currentPin) return showToast('Masukkan PIN saat ini.', 'error');
+            if (newPin.length < 4) return showToast('PIN baru minimal 4 karakter.', 'error');
+
+            const gasUrl = getGasUrl();
+            if (gasUrl) {
+                try {
+                    const res = await fetch(gasUrl, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            action: 'changeAdminPin',
+                            currentPin: currentPin,
+                            prevAdminPin: currentPin,
+                            newPin: newPin
+                        })
+                    });
+                    const json = await res.json();
+                    if (json.status === 'success') {
+                        sessionStorage.setItem(ADMIN_SESSION_KEY, newPin);
+                        lastCloudAdminPin = newPin;
+                        appData.adminPass = newPin;
+                        saveData(false);
+                        document.getElementById('pin-current').value = '';
+                        document.getElementById('pin-new').value = '';
+                        showToast(json.message || 'Password Admin berhasil diperbarui & tersinkron ke Cloud!');
+                        return;
+                    }
+                    showToast(json.message || 'Gagal memperbarui password di Cloud.', 'error');
+                    return;
+                } catch (err) {
+                    showToast('Error jaringan saat ubah password: ' + err.message, 'error');
+                    return;
+                }
+            }
+
+            if (currentPin !== (appData.adminPass || getAdminPin())) {
+                return showToast('PIN saat ini tidak sesuai.', 'error');
+            }
+            sessionStorage.setItem(ADMIN_SESSION_KEY, newPin);
+            lastCloudAdminPin = newPin;
+            appData.adminPass = newPin;
+            saveData(false);
+            document.getElementById('pin-current').value = '';
+            document.getElementById('pin-new').value = '';
+            showToast('Password Admin diperbarui (Mode Lokal).');
+        }
+
+        function convertDriveUrl(url) {
+            if (!url) return '';
+            const m = url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/id=([a-zA-Z0-9_-]+)/);
+            return m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w400` : url;
+        }
+
+        function formatTanggalID(dateStr) {
+            if (!dateStr) return '-';
+            const str = String(dateStr).trim();
+            const m = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (m) {
+                const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+                if (!isNaN(d.getTime())) return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+            }
+            const d = new Date(str);
+            return isNaN(d.getTime()) ? str : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+        }
+
+        function hitungUmur(tglLahir) {
+            if (!tglLahir) return null;
+            const d = new Date(tglLahir);
+            if (isNaN(d.getTime())) return null;
+            const ref = new Date(2026, 11, 22);
+            let age = ref.getFullYear() - d.getFullYear();
+            const m = ref.getMonth() - d.getMonth();
+            if (m < 0 || (m === 0 && ref.getDate() < d.getDate())) age--;
+            return age;
+        }
+
+        function renderProfilSekolahDashboard() {
+            const p = appData.profilSekolah || {};
+            const el = document.getElementById('profil-sekolah-content');
+            if (!el) return;
+            const items = [
+                ['Nama Sekolah', p.nama], ['NPSN', p.npsn], ['Bentuk Pendidikan', p.bentuk],
+                ['Kurikulum', p.kurikulum], ['Kecamatan', p.kecamatan], ['Kabupaten / Kota', p.kabupaten],
+                ['Provinsi', p.provinsi], ['Kepala Sekolah', p.kepsek], ['Alamat', p.alamat], ['Website', p.web]
+            ];
+            el.innerHTML = items.map(([k, v]) => `
+                <div class="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800">
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400">${k}</div>
+                    <div class="font-semibold text-slate-100 mt-0.5 break-words">${v || '-'}</div>
+                </div>`).join('');
+            const mq = document.getElementById('marquee-display');
+            if (mq) mq.textContent = p.marquee || p.nama || 'SIPADU';
+        }
+
+        function openProfilSekolahModal() {
+            if (!requireAdmin()) return;
+            const p = appData.profilSekolah || {};
+            ['nama','npsn','bentuk','kurikulum','kecamatan','kabupaten','provinsi','kepsek','alamat','web'].forEach(k => {
+                document.getElementById('pf-' + k).value = p[k] || '';
+            });
+            document.getElementById('modal-profil').classList.remove('hidden');
+        }
+
+        function saveProfilSekolah(e) {
+            e.preventDefault();
+            if (!requireAdmin()) return;
+            ['nama','npsn','bentuk','kurikulum','kecamatan','kabupaten','provinsi','kepsek','alamat','web'].forEach(k => {
+                appData.profilSekolah[k] = document.getElementById('pf-' + k).value.trim();
+            });
+            saveData(true);
+            closeModal('modal-profil');
+            refreshAll();
+            showToast('Profil sekolah berhasil diperbarui!');
+        }
+
+        function updateDashboardStats() {
+            const gtk = appData.gtk || [], siswa = appData.siswa || [], rombel = appData.rombel || [];
+            document.getElementById('stat-gtk').textContent = gtk.length;
+            document.getElementById('stat-siswa').textContent = siswa.length;
+            document.getElementById('stat-rombel').textContent = rombel.length;
+            document.getElementById('stat-guru-tendik').textContent = `${gtk.filter(g => g.jenis === 'Guru').length} / ${gtk.filter(g => g.jenis !== 'Guru').length}`;
+
+            if (typeof Chart !== 'undefined') {
+                if (chartGender) chartGender.destroy();
+                chartGender = new Chart(document.getElementById('chart-gender'), {
+                    type: 'doughnut',
+                    data: { labels: ['Laki-laki', 'Perempuan'], datasets: [{ data: [siswa.filter(s => s.jk === 'L').length, siswa.filter(s => s.jk === 'P').length], backgroundColor: ['#38bdf8', '#f472b6'], borderWidth: 0 }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { size: 11 } } } } }
+                });
+                if (chartAgama) chartAgama.destroy();
+                chartAgama = new Chart(document.getElementById('chart-agama'), {
+                    type: 'bar',
+                    data: { labels: AGAMA_LIST, datasets: [{ label: 'Siswa', data: AGAMA_LIST.map(a => siswa.filter(s => s.agama === a).length), backgroundColor: ['#2dd4bf','#818cf8','#c084fc','#fbbf24','#fb7185','#38bdf8'], borderRadius: 6 }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { display: false } }, y: { ticks: { color: '#94a3b8', stepSize: 1, font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.1)' } } } }
+                });
+            }
+            renderRekapanRombel();
+        }
+
+        function renderRekapanRombel() {
+            const rombelList = appData.rombel || [], siswaList = appData.siswa || [];
+            let totL = 0, totP = 0;
+            document.getElementById('rekap-lp-body').innerHTML = rombelList.map(r => {
+                const rs = siswaList.filter(s => s.rombel === r.nama);
+                const l = rs.filter(s => s.jk === 'L').length, p = rs.filter(s => s.jk === 'P').length;
+                totL += l; totP += p;
+                return `<tr class="hover:bg-slate-800/40"><td class="px-3 py-2 font-bold text-white sticky-col">${r.nama}</td><td class="px-3 py-2 text-slate-300">${r.waliKelas || '-'}</td><td class="px-3 py-2 text-center text-sky-300 font-semibold">${l}</td><td class="px-3 py-2 text-center text-pink-300 font-semibold">${p}</td><td class="px-3 py-2 text-center text-emerald-300 font-bold">${l + p}</td></tr>`;
+            }).join('') + `<tr class="bg-slate-900/90 font-bold border-t border-slate-700"><td class="px-3 py-2 text-white sticky-col" colspan="2">GRAND TOTAL</td><td class="px-3 py-2 text-center text-sky-300">${totL}</td><td class="px-3 py-2 text-center text-pink-300">${totP}</td><td class="px-3 py-2 text-center text-emerald-300">${totL + totP}</td></tr>`;
+
+            document.getElementById('rekap-agama-head').innerHTML = `<tr><th rowspan="2" class="px-3 py-2 text-left sticky-col border-r border-slate-700">Rombel</th>${AGAMA_LIST.map(a => `<th colspan="2" class="px-2 py-1 border-r border-slate-700">${a}</th>`).join('')}<th colspan="3" class="px-2 py-1 text-emerald-300">Total</th></tr><tr>${AGAMA_LIST.map(() => `<th class="px-1.5 py-1 text-sky-300">L</th><th class="px-1.5 py-1 text-pink-300 border-r border-slate-700">P</th>`).join('')}<th class="px-1.5 py-1 text-sky-300">L</th><th class="px-1.5 py-1 text-pink-300">P</th><th class="px-1.5 py-1 text-emerald-300">Jml</th></tr>`;
+            const agTotals = AGAMA_LIST.map(() => ({ l: 0, p: 0 })); let gL = 0, gP = 0;
+            document.getElementById('rekap-agama-body').innerHTML = rombelList.map(r => {
+                const rs = siswaList.filter(s => s.rombel === r.nama); let rl = 0, rp = 0;
+                const cells = AGAMA_LIST.map((a, idx) => { const l = rs.filter(s => s.agama === a && s.jk === 'L').length; const p = rs.filter(s => s.agama === a && s.jk === 'P').length; agTotals[idx].l += l; agTotals[idx].p += p; rl += l; rp += p; return `<td class="px-1.5 py-2 text-slate-300">${l}</td><td class="px-1.5 py-2 text-slate-300 border-r border-slate-800">${p}</td>`; }).join('');
+                gL += rl; gP += rp;
+                return `<tr class="hover:bg-slate-800/40"><td class="px-3 py-2 text-left font-bold text-white sticky-col border-r border-slate-800">${r.nama}</td>${cells}<td class="px-1.5 py-2 text-sky-300 font-semibold">${rl}</td><td class="px-1.5 py-2 text-pink-300 font-semibold">${rp}</td><td class="px-1.5 py-2 text-emerald-300 font-bold">${rl + rp}</td></tr>`;
+            }).join('') + `<tr class="bg-slate-900/90 font-bold border-t border-slate-700"><td class="px-3 py-2 text-left text-white sticky-col border-r border-slate-700">TOTAL</td>${agTotals.map(t => `<td class="px-1.5 py-2 text-sky-300">${t.l}</td><td class="px-1.5 py-2 text-pink-300 border-r border-slate-700">${t.p}</td>`).join('')}<td class="px-1.5 py-2 text-sky-300">${gL}</td><td class="px-1.5 py-2 text-pink-300">${gP}</td><td class="px-1.5 py-2 text-emerald-300">${gL + gP}</td></tr>`;
+
+            const umurGroups = [{ label: '≤ 14 th', fn: u => u !== null && u <= 14 }, { label: '15 th', fn: u => u === 15 }, { label: '16 th', fn: u => u === 16 }, { label: '17 th', fn: u => u === 17 }, { label: '18 th', fn: u => u === 18 }, { label: '≥ 19 th', fn: u => u !== null && u >= 19 }];
+            document.getElementById('rekap-umur-head').innerHTML = `<tr><th rowspan="2" class="px-3 py-2 text-left sticky-col border-r border-slate-700">Rombel</th>${umurGroups.map(g => `<th colspan="2" class="px-2 py-1 border-r border-slate-700">${g.label}</th>`).join('')}<th colspan="3" class="px-2 py-1 text-amber-300">Total</th></tr><tr>${umurGroups.map(() => `<th class="px-1.5 py-1 text-sky-300">L</th><th class="px-1.5 py-1 text-pink-300 border-r border-slate-700">P</th>`).join('')}<th class="px-1.5 py-1 text-sky-300">L</th><th class="px-1.5 py-1 text-pink-300">P</th><th class="px-1.5 py-1 text-amber-300">Jml</th></tr>`;
+            const uTotals = umurGroups.map(() => ({ l: 0, p: 0 })); let ugL = 0, ugP = 0;
+            document.getElementById('rekap-umur-body').innerHTML = rombelList.map(r => {
+                const rs = siswaList.filter(s => s.rombel === r.nama); let rl = 0, rp = 0;
+                const cells = umurGroups.map((ug, idx) => { const l = rs.filter(s => s.jk === 'L' && ug.fn(hitungUmur(s.tglLahir))).length; const p = rs.filter(s => s.jk === 'P' && ug.fn(hitungUmur(s.tglLahir))).length; uTotals[idx].l += l; uTotals[idx].p += p; rl += l; rp += p; return `<td class="px-1.5 py-2 text-slate-300">${l}</td><td class="px-1.5 py-2 text-slate-300 border-r border-slate-800">${p}</td>`; }).join('');
+                ugL += rl; ugP += rp;
+                return `<tr class="hover:bg-slate-800/40"><td class="px-3 py-2 text-left font-bold text-white sticky-col border-r border-slate-800">${r.nama}</td>${cells}<td class="px-1.5 py-2 text-sky-300 font-semibold">${rl}</td><td class="px-1.5 py-2 text-pink-300 font-semibold">${rp}</td><td class="px-1.5 py-2 text-amber-300 font-bold">${rl + rp}</td></tr>`;
+            }).join('') + `<tr class="bg-slate-900/90 font-bold border-t border-slate-700"><td class="px-3 py-2 text-left text-white sticky-col border-r border-slate-700">TOTAL</td>${uTotals.map(t => `<td class="px-1.5 py-2 text-sky-300">${t.l}</td><td class="px-1.5 py-2 text-pink-300 border-r border-slate-700">${t.p}</td>`).join('')}<td class="px-1.5 py-2 text-sky-300">${ugL}</td><td class="px-1.5 py-2 text-pink-300">${ugP}</td><td class="px-1.5 py-2 text-amber-300">${ugL + ugP}</td></tr>`;
+        }
+
+        // GTK
+        const GTK_FIELDS = ['noUrut','nama','jk','nip','noKarpeg','tempatLahir','tglLahir','gol','tmtGol','jabatan','tmtJabatan','masaKerjaSeluruhnya','masaKerjaGolongan','pendidikan','tingkatIjazah','prodiS1','tahunLulus','mapel','tmt','usiaTmt','jenis','status','password'];
+        function renderGTKTable() {
+            const tbody = document.getElementById('table-gtk-body'); if (!tbody) return;
+            const search = (document.getElementById('search-gtk')?.value || '').toLowerCase();
+            const filterJenis = document.getElementById('filter-gtk-jenis')?.value || '';
+            const list = (appData.gtk || []).filter(g => (!filterJenis || g.jenis === filterJenis) && [g.noUrut, g.nama, g.nip, g.noKarpeg, g.tempatLahir, g.gol, g.jabatan, g.pendidikan, g.tingkatIjazah, g.prodiS1, g.mapel, g.status].join(' ').toLowerCase().includes(search));
+            if (!list.length) { tbody.innerHTML = '<tr><td colspan="20" class="px-4 py-8 text-center text-slate-400">Tidak ada data GTK.</td></tr>'; return; }
+            tbody.innerHTML = list.map((g, idx) => {
+                const badge = g.jenis === 'Guru' ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">Guru</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">Tendik</span>';
+                const ttl = [g.tempatLahir, g.tglLahir ? formatTanggalID(g.tglLahir) : ''].filter(Boolean).join(', ') || '-';
+                return `<tr class="hover:bg-slate-800/40">
+                    <td class="px-3 py-3 whitespace-nowrap text-slate-400">${g.noUrut || (idx + 1)}</td>
+                    <td class="px-3 py-3 whitespace-nowrap"><div class="font-bold text-white">${g.nama || '-'}</div><div class="flex items-center gap-1.5 mt-0.5">${badge} <span class="text-[10px] text-slate-400">${g.status || ''}</span></div></td>
+                    <td class="px-3 py-3 whitespace-nowrap">${g.jk || '-'}</td>
+                    <td class="px-3 py-3 whitespace-nowrap font-mono text-[11px]">${g.nip || '-'}</td>
+                    <td class="px-3 py-3 whitespace-nowrap font-mono text-[11px]">${g.noKarpeg || '-'}</td>
+                    <td class="px-3 py-3 whitespace-nowrap">${ttl}</td>
+                    <td class="px-3 py-3 whitespace-nowrap">${g.gol || '-'}</td>
+                    <td class="px-3 py-3 whitespace-nowrap">${formatTanggalID(g.tmtGol)}</td>
+                    <td class="px-3 py-3 whitespace-nowrap">${g.jabatan || '-'}</td>
+                    <td class="px-3 py-3 whitespace-nowrap">${formatTanggalID(g.tmtJabatan)}</td>
+                    <td class="px-3 py-3 whitespace-nowrap">${g.masaKerjaSeluruhnya || '-'}</td>
+                    <td class="px-3 py-3 whitespace-nowrap">${g.masaKerjaGolongan || '-'}</td>
+                    <td class="px-3 py-3 whitespace-nowrap">${g.pendidikan || '-'}</td>
+                    <td class="px-3 py-3 whitespace-nowrap">${g.tingkatIjazah || '-'}</td>
+                    <td class="px-3 py-3 whitespace-nowrap">${g.prodiS1 || '-'}</td>
+                    <td class="px-3 py-3 whitespace-nowrap">${g.tahunLulus || '-'}</td>
+                    <td class="px-3 py-3 whitespace-nowrap">${g.mapel || '-'}</td>
+                    <td class="px-3 py-3 whitespace-nowrap">${formatTanggalID(g.tmt)}</td>
+                    <td class="px-3 py-3 whitespace-nowrap">${g.usiaTmt || '-'}</td>
+                    <td class="px-3 py-3 whitespace-nowrap text-right">${isAdminLoggedIn() ? `<div class="flex items-center justify-end gap-1.5"><button onclick="openGTKModal('${g.id}')" class="p-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/40 text-indigo-300"><i class="fa-solid fa-pen-to-square"></i></button><button onclick="deleteGTK('${g.id}')" class="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300"><i class="fa-solid fa-trash"></i></button></div>` : '<span class="text-[10px] text-slate-500">Hanya lihat</span>'}</td>
+                </tr>`;
+            }).join('');
+        }
+        function openGTKModal(id = '') { if (!requireAdmin()) return; document.getElementById('gtk-id').value = id; const g = id ? appData.gtk.find(x => x.id === id) : null; document.getElementById('modal-gtk-title').textContent = g ? 'Edit Data GTK' : 'Tambah Data GTK'; GTK_FIELDS.forEach(f => { const el = document.getElementById('gtk-' + f); if (el) el.value = g ? (g[f] || '') : (f === 'jk' ? 'L' : (f === 'jenis' ? 'Guru' : (f === 'pendidikan' ? 'S1' : ''))); }); document.getElementById('modal-gtk').classList.remove('hidden'); }
+        function saveGTK(e) { e.preventDefault(); if (!requireAdmin()) return; const id = document.getElementById('gtk-id').value || ('g_' + Date.now()); const obj = { id }; GTK_FIELDS.forEach(f => { const el = document.getElementById('gtk-' + f); obj[f] = el ? el.value.trim() : ''; }); const idx = appData.gtk.findIndex(x => x.id === id); if (idx >= 0) appData.gtk[idx] = obj; else appData.gtk.push(obj); saveData(true); closeModal('modal-gtk'); refreshAll(); showToast('Data GTK berhasil disimpan!'); }
+        function deleteGTK(id) { if (!requireAdmin()) return; appData.gtk = appData.gtk.filter(x => x.id !== id); saveData(true); refreshAll(); showToast('Data GTK dihapus.', 'info'); }
+
+        // SISWA
+        const SISWA_FIELDS = ['nis','nisn','nama','tempatLahir','tglLahir','jk','nik','agama','alamat','ayah','ibu','pekAyah','pekIbu','pendAyah','pendIbu','penghasilan','saudara','rombel','foto','password'];
+        function populateRombelSelects() { const filterSel = document.getElementById('filter-siswa-rombel'); const modalSel = document.getElementById('siswa-rombel'); const opts = (appData.rombel || []).map(r => `<option value="${r.nama}">${r.nama}</option>`).join(''); if (filterSel) filterSel.innerHTML = '<option value="">Semua Rombel</option>' + opts; if (modalSel) modalSel.innerHTML = opts || '<option value="">-</option>'; }
+        function renderSiswaTable() {
+            const tbody = document.getElementById('table-siswa-body'); if (!tbody) return;
+            const search = (document.getElementById('search-siswa')?.value || '').toLowerCase();
+            const rombel = document.getElementById('filter-siswa-rombel')?.value || '';
+            const list = (appData.siswa || []).filter(s => (!rombel || s.rombel === rombel) && [s.nama, s.nis, s.nisn, s.nik, s.tempatLahir, s.agama, s.ayah, s.ibu].join(' ').toLowerCase().includes(search));
+            if (!list.length) { tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">Tidak ada data peserta didik.</td></tr>'; return; }
+            tbody.innerHTML = list.map(s => {
+                const foto = convertDriveUrl(s.foto);
+                const avatar = foto ? `<img src="${foto}" class="w-8 h-8 rounded-full object-cover border border-teal-400/50" onerror="this.style.display='none'">` : `<div class="w-8 h-8 rounded-full bg-indigo-500/30 text-indigo-200 flex items-center justify-center font-bold">${(s.nama || '?')[0]}</div>`;
+                const ttl = [s.tempatLahir, s.tglLahir ? formatTanggalID(s.tglLahir) : ''].filter(Boolean).join(', ') || '-';
+                return `<tr class="hover:bg-slate-800/40"><td class="px-3 py-2.5"><div class="flex items-center gap-2.5">${avatar}<div><div class="font-bold text-white">${s.nama || '-'}</div><div class="text-[10px] text-slate-400">NIK: ${s.nik || '-'}</div></div></div></td><td class="px-3 py-2.5 font-mono text-[11px]"><div>${s.nis || '-'}</div><div class="text-slate-400">${s.nisn || '-'}</div></td><td class="px-3 py-2.5">${s.jk || '-'}</td><td class="px-3 py-2.5 whitespace-nowrap">${ttl}</td><td class="px-3 py-2.5">${s.agama || '-'}</td><td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 text-[10px] font-bold">${s.rombel || '-'}</span></td><td class="px-3 py-2.5 text-[11px]"><div>A: ${s.ayah || '-'}</div><div class="text-slate-400">I: ${s.ibu || '-'}</div></td><td class="px-3 py-2.5 text-right whitespace-nowrap"><div class="flex items-center justify-end gap-1.5"><button onclick="viewProfilSiswa('${s.id}')" class="p-1.5 rounded-lg bg-teal-500/20 hover:bg-teal-500/40 text-teal-300" title="Lihat Profil"><i class="fa-solid fa-eye"></i></button>${isAdminLoggedIn() ? `<button onclick="openSiswaModal('${s.id}')" class="p-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/40 text-indigo-300" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button><button onclick="deleteSiswa('${s.id}')" class="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300" title="Hapus"><i class="fa-solid fa-trash"></i></button>` : ''}</div></td></tr>`;
+            }).join('');
+        }
+        function openSiswaModal(id = '') { if (!requireAdmin()) return; populateRombelSelects(); document.getElementById('siswa-id').value = id; const s = id ? appData.siswa.find(x => x.id === id) : null; document.getElementById('modal-siswa-title').textContent = s ? 'Edit Peserta Didik' : 'Tambah Peserta Didik'; SISWA_FIELDS.forEach(f => { const el = document.getElementById('siswa-' + f); if (el) el.value = s ? (s[f] || '') : (f === 'jk' ? 'L' : (f === 'agama' ? 'Islam' : '')); }); document.getElementById('modal-siswa').classList.remove('hidden'); }
+        function saveSiswa(e) { e.preventDefault(); if (!requireAdmin()) return; const id = document.getElementById('siswa-id').value || ('s_' + Date.now()); const obj = { id }; SISWA_FIELDS.forEach(f => { const el = document.getElementById('siswa-' + f); obj[f] = el ? el.value.trim() : ''; }); const idx = appData.siswa.findIndex(x => x.id === id); if (idx >= 0) appData.siswa[idx] = obj; else appData.siswa.push(obj); saveData(true); closeModal('modal-siswa'); refreshAll(); showToast('Data peserta didik berhasil disimpan!'); }
+        function deleteSiswa(id) { if (!requireAdmin()) return; appData.siswa = appData.siswa.filter(x => x.id !== id); saveData(true); refreshAll(); showToast('Data siswa dihapus.', 'info'); }
+        function viewProfilSiswa(id) {
+            const s = appData.siswa.find(x => x.id === id); if (!s) return;
+            const foto = convertDriveUrl(s.foto); const ttl = [s.tempatLahir, s.tglLahir ? formatTanggalID(s.tglLahir) : ''].filter(Boolean).join(', ') || '-';
+            document.getElementById('view-siswa-content').innerHTML = `<div class="flex flex-col items-center gap-2 pb-3 border-b border-slate-700">${foto ? `<img src="${foto}" class="w-24 h-24 rounded-2xl object-cover border-2 border-teal-400">` : `<div class="w-24 h-24 rounded-2xl bg-indigo-500/30 flex items-center justify-center text-3xl font-bold text-white">${(s.nama||'?')[0]}</div>`}<div class="text-base font-bold text-white">${s.nama}</div><span class="px-2.5 py-0.5 rounded-full bg-teal-500/20 text-teal-300 text-[11px] font-semibold">Rombel: ${s.rombel || '-'}</span></div><div class="grid grid-cols-2 gap-2"><div><span class="text-slate-400">NIS/NISN:</span> ${s.nis || '-'} / ${s.nisn || '-'}</div><div><span class="text-slate-400">JK / Agama:</span> ${s.jk || '-'} / ${s.agama || '-'}</div><div class="col-span-2"><span class="text-slate-400">Tempat, Tgl Lahir:</span> ${ttl}</div><div class="col-span-2"><span class="text-slate-400">NIK:</span> ${s.nik || '-'}</div><div class="col-span-2"><span class="text-slate-400">Alamat:</span> ${s.alamat || '-'}</div><div><span class="text-slate-400">Ayah:</span> ${s.ayah || '-'} (${s.pekAyah || '-'})</div><div><span class="text-slate-400">Ibu:</span> ${s.ibu || '-'} (${s.pekIbu || '-'})</div><div class="col-span-2"><span class="text-slate-400">Penghasilan:</span> ${s.penghasilan || '-'}</div></div>`;
+            document.getElementById('modal-view-siswa').classList.remove('hidden');
+        }
+
+        // ROMBEL
+        function renderRombelGrid() {
+            const grid = document.getElementById('rombel-grid'); if (!grid) return;
+            grid.innerHTML = (appData.rombel || []).map(r => {
+                const count = (appData.siswa || []).filter(s => s.rombel === r.nama).length;
+                return `<div class="glass-card rounded-2xl p-4 space-y-2 border border-slate-700/70"><div class="flex items-center justify-between"><span class="text-lg font-extrabold text-white">${r.nama}</span><span class="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-xs font-bold">${count} Siswa</span></div><div class="text-xs text-slate-300">Tingkat: <span class="font-semibold text-white">${r.tingkat || '-'}</span></div><div class="text-xs text-slate-300">Wali Kelas: <span class="font-semibold text-teal-300">${r.waliKelas || '-'}</span></div><div class="flex justify-end gap-2 pt-2 border-t border-slate-800">${isAdminLoggedIn() ? `<button onclick="openRombelModal('${r.id}')" class="px-2.5 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 text-xs"><i class="fa-solid fa-pen"></i> Edit</button><button onclick="deleteRombel('${r.id}')" class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-xs"><i class="fa-solid fa-trash"></i> Hapus</button>` : '<span class="text-[10px] text-slate-500">Hanya lihat</span>'}</div></div>`;
+            }).join('');
+        }
+        function openRombelModal(id = '') { if (!requireAdmin()) return; document.getElementById('rombel-id').value = id; const r = id ? appData.rombel.find(x => x.id === id) : null; document.getElementById('rombel-nama').value = r ? r.nama : ''; document.getElementById('rombel-tingkat').value = r ? r.tingkat : ''; document.getElementById('rombel-waliKelas').value = r ? r.waliKelas : ''; document.getElementById('modal-rombel').classList.remove('hidden'); }
+        function saveRombel(e) { e.preventDefault(); if (!requireAdmin()) return; const id = document.getElementById('rombel-id').value || ('r_' + Date.now()); const obj = { id, nama: document.getElementById('rombel-nama').value.trim(), tingkat: document.getElementById('rombel-tingkat').value.trim(), waliKelas: document.getElementById('rombel-waliKelas').value.trim() }; const idx = appData.rombel.findIndex(x => x.id === id); if (idx >= 0) appData.rombel[idx] = obj; else appData.rombel.push(obj); saveData(true); closeModal('modal-rombel'); refreshAll(); showToast('Rombel berhasil disimpan!'); }
+        function deleteRombel(id) { if (!requireAdmin()) return; appData.rombel = appData.rombel.filter(x => x.id !== id); saveData(true); refreshAll(); showToast('Rombel dihapus.', 'info'); }
+
+        // EXCEL
+        function downloadTemplateGTK() { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([Object.fromEntries(GTK_FIELDS.map(f => [f, '']))]), 'Template_GTK'); XLSX.writeFile(wb, 'Template_GTK_SIPADU.xlsx'); }
+        function exportGTKExcel() { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appData.gtk || []), 'Data_GTK'); XLSX.writeFile(wb, 'Data_GTK_SIPADU.xlsx'); }
+        function importGTKExcel(e) { if (!requireAdmin()) { e.target.value = ''; return; } const file = e.target.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = ev => { const wb = XLSX.read(ev.target.result, { type: 'array' }); const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]); rows.forEach(r => appData.gtk.push({ id: 'g_' + Date.now() + Math.random().toString(36).slice(2,6), ...r })); saveData(true); refreshAll(); showToast(`${rows.length} data GTK berhasil diimpor!`); }; reader.readAsArrayBuffer(file); }
+        function downloadTemplateSiswa() { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([Object.fromEntries(SISWA_FIELDS.map(f => [f, '']))]), 'Template_Siswa'); XLSX.writeFile(wb, 'Template_Siswa_SIPADU.xlsx'); }
+        function exportSiswaExcel() { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appData.siswa || []), 'Data_Siswa'); XLSX.writeFile(wb, 'Data_Siswa_SIPADU.xlsx'); }
+        function importSiswaExcel(e) { if (!requireAdmin()) { e.target.value = ''; return; } const file = e.target.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = ev => { const wb = XLSX.read(ev.target.result, { type: 'array' }); const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]); rows.forEach(r => appData.siswa.push({ id: 's_' + Date.now() + Math.random().toString(36).slice(2,6), ...r })); saveData(true); refreshAll(); showToast(`${rows.length} data siswa berhasil diimpor!`); }; reader.readAsArrayBuffer(file); }
+
+        // CETAK / EXPORT PDF LANDSCAPE (GTK & SISWA)
+        function exportGTKPdfLandscape() {
+            const list = appData.gtk || [];
+            if (!list.length) return showToast('Tidak ada data GTK untuk dicetak.', 'error');
+            const p = appData.profilSekolah || {};
+            const namaSekolah = p.nama || 'SIPADU';
+            const subInfo = [p.npsn ? 'NPSN: ' + p.npsn : '', p.alamat || '', p.kabupaten || ''].filter(Boolean).join(' | ');
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+            // Header Kop Sekolah
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(13);
+            doc.text('DATA GURU & TENAGA KEPENDIDIKAN (GTK)', 148.5, 13, { align: 'center' });
+            doc.setFontSize(11);
+            doc.text(namaSekolah.toUpperCase(), 148.5, 19, { align: 'center' });
+            if (subInfo) {
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(8.5);
+                doc.text(subInfo, 148.5, 24, { align: 'center' });
+            }
+            doc.setLineWidth(0.5);
+            doc.line(10, 27, 287, 27);
+
+            const head = [[
+                'No', 'Nama Lengkap', 'JK', 'NIP / NIPPK', 'No. Karpeg',
+                'TTL', 'Gol/Pangkat', 'TMT Gol', 'Jabatan', 'TMT Jab',
+                'MK Seluruh', 'MK Gol', 'Pend.', 'Ijazah', 'Jurusan',
+                'Thn Lulus', 'Mapel', 'TMT Sekolah', 'Usia TMT', 'Jenis/Status'
+            ]];
+
+            const body = list.map((g, idx) => [
+                g.noUrut || (idx + 1),
+                g.nama || '-',
+                g.jk || '-',
+                g.nip || '-',
+                g.noKarpeg || '-',
+                [g.tempatLahir, g.tglLahir ? formatTanggalID(g.tglLahir) : ''].filter(Boolean).join(', ') || '-',
+                g.gol || '-',
+                formatTanggalID(g.tmtGol),
+                g.jabatan || '-',
+                formatTanggalID(g.tmtJabatan),
+                g.masaKerjaSeluruhnya || '-',
+                g.masaKerjaGolongan || '-',
+                g.pendidikan || '-',
+                g.tingkatIjazah || '-',
+                g.prodiS1 || '-',
+                g.tahunLulus || '-',
+                g.mapel || '-',
+                formatTanggalID(g.tmt),
+                g.usiaTmt || '-',
+                [g.jenis, g.status].filter(Boolean).join(' / ') || '-'
+            ]);
+
+            doc.autoTable({
+                startY: 30,
+                head,
+                body,
+                theme: 'grid',
+                styles: { fontSize: 6.2, cellPadding: 1.4, overflow: 'linebreak', valign: 'middle' },
+                headStyles: { fillColor: [30, 58, 138], textColor: 255, fontStyle: 'bold', halign: 'center' },
+                alternateRowStyles: { fillColor: [241, 245, 249] },
+                margin: { left: 8, right: 8, top: 10, bottom: 12 },
+                didDrawPage: function (data) {
+                    doc.setFontSize(7.5);
+                    doc.setTextColor(100);
+                    doc.text('Dicetak dari SIPADU • ' + new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }), 10, 203);
+                    doc.text('Halaman ' + data.pageNumber, 287, 203, { align: 'right' });
+                }
+            });
+
+            doc.save('Data_GTK_Landscape_' + new Date().toISOString().slice(0, 10) + '.pdf');
+            showToast('PDF Data GTK (Landscape) berhasil diunduh!');
+        }
+
+        function exportSiswaPdfLandscape() {
+            const filterRombel = document.getElementById('filter-siswa-rombel')?.value || '';
+            const search = (document.getElementById('search-siswa')?.value || '').toLowerCase();
+            const list = (appData.siswa || []).filter(s =>
+                (!filterRombel || s.rombel === filterRombel) &&
+                [s.nama, s.nis, s.nisn, s.nik, s.tempatLahir, s.agama, s.ayah, s.ibu].join(' ').toLowerCase().includes(search)
+            );
+            if (!list.length) return showToast('Tidak ada data Peserta Didik untuk dicetak.', 'error');
+
+            const p = appData.profilSekolah || {};
+            const namaSekolah = p.nama || 'SIPADU';
+            const rombelLabel = filterRombel ? 'Rombel: ' + filterRombel : 'Semua Rombel';
+            const subInfo = [p.npsn ? 'NPSN: ' + p.npsn : '', rombelLabel, p.kabupaten || ''].filter(Boolean).join(' | ');
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+            // Header Kop Sekolah
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(13);
+            doc.text('DATA PESERTA DIDIK', 148.5, 13, { align: 'center' });
+            doc.setFontSize(11);
+            doc.text(namaSekolah.toUpperCase(), 148.5, 19, { align: 'center' });
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.5);
+            doc.text(subInfo, 148.5, 24, { align: 'center' });
+            doc.setLineWidth(0.5);
+            doc.line(10, 27, 287, 27);
+
+            const head = [[
+                'No', 'NIS', 'NISN', 'Nama Siswa', 'JK', 'Tempat, Tgl Lahir',
+                'NIK', 'Agama', 'Rombel', 'Alamat', 'Nama Ayah', 'Nama Ibu',
+                'Pekerjaan Ortu', 'Penghasilan', 'Jml Sdr'
+            ]];
+
+            const body = list.map((s, idx) => [
+                idx + 1,
+                s.nis || '-',
+                s.nisn || '-',
+                s.nama || '-',
+                s.jk || '-',
+                [s.tempatLahir, s.tglLahir ? formatTanggalID(s.tglLahir) : ''].filter(Boolean).join(', ') || '-',
+                s.nik || '-',
+                s.agama || '-',
+                s.rombel || '-',
+                s.alamat || '-',
+                s.ayah || '-',
+                s.ibu || '-',
+                [s.pekAyah, s.pekIbu].filter(Boolean).join(' / ') || '-',
+                s.penghasilan || '-',
+                s.saudara || '-'
+            ]);
+
+            doc.autoTable({
+                startY: 30,
+                head,
+                body,
+                theme: 'grid',
+                styles: { fontSize: 6.5, cellPadding: 1.5, overflow: 'linebreak', valign: 'middle' },
+                headStyles: { fillColor: [13, 148, 136], textColor: 255, fontStyle: 'bold', halign: 'center' },
+                alternateRowStyles: { fillColor: [241, 245, 249] },
+                margin: { left: 8, right: 8, top: 10, bottom: 12 },
+                didDrawPage: function (data) {
+                    doc.setFontSize(7.5);
+                    doc.setTextColor(100);
+                    doc.text('Dicetak dari SIPADU • ' + new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }), 10, 203);
+                    doc.text('Halaman ' + data.pageNumber, 287, 203, { align: 'right' });
+                }
+            });
+
+            doc.save('Data_Siswa_Landscape_' + (filterRombel ? filterRombel + '_' : '') + new Date().toISOString().slice(0, 10) + '.pdf');
+            showToast('PDF Data Peserta Didik (Landscape) berhasil diunduh!');
+        }
+
+        // CLOUD / SETTINGS
+        function updateConnectionBadge(online = null, customText = '') {
+            const url = getGasUrl();
+            const isOnline = online !== null ? online : Boolean(url);
+            const text = customText || (isOnline ? 'Terhubung Google Drive' : 'Mode Lokal (Demo)');
+            const badge = document.getElementById('conn-badge');
+            const loginBadge = document.getElementById('login-cloud-badge');
+            if (badge) {
+                badge.className = isOnline
+                    ? 'text-[11px] px-3 py-2 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-2'
+                    : 'text-[11px] px-3 py-2 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 flex items-center gap-2';
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400' : 'bg-amber-400'}"></span> ${text}`;
+            }
+            if (loginBadge) {
+                loginBadge.className = isOnline
+                    ? 'text-[11px] px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5'
+                    : 'text-[11px] px-3 py-1 rounded-full bg-slate-800/80 text-slate-300 border border-slate-700 flex items-center gap-1.5';
+                loginBadge.innerHTML = `<span class="w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400' : 'bg-amber-400'}"></span> ${text}`;
+            }
+        }
+
+        function saveGasUrl() {
+            if (!requireAdmin()) return;
+            const url = document.getElementById('input-gas-url').value.trim();
+            localStorage.setItem(GAS_URL_KEY, url);
+            updateConnectionBadge();
+            showToast('URL Google Apps Script disimpan!');
+            if (url) syncFromCloud(false);
+        }
+
+        function saveIdentitySettings() {
+            if (!requireAdmin()) return;
+            appData.profilSekolah.marquee = document.getElementById('input-marquee-text').value.trim();
+            saveData(true);
+            renderProfilSekolahDashboard();
+            showToast('Teks running text berhasil diperbarui!');
+        }
+
+        async function syncFromCloud(silent = false) {
+            const url = getGasUrl();
+            if (!url) {
+                updateConnectionBadge(false, 'Mode Lokal');
+                if (!silent) showToast('Masukkan URL Google Apps Script terlebih dahulu.', 'error');
+                return;
+            }
+            try {
+                const res = await fetch(url, { cache: 'no-store' });
+                const json = await res.json();
+                if (json.status === 'success') {
+                    if (json.profilSekolah) appData.profilSekolah = json.profilSekolah;
+                    if (json.gtk) appData.gtk = json.gtk;
+                    if (json.siswa) appData.siswa = json.siswa;
+                    if (json.rombel) appData.rombel = json.rombel;
+                    if (json.adminPass) {
+                        appData.adminPass = json.adminPass;
+                        lastCloudAdminPin = json.adminPass;
+                    }
+                    const fotoLink = document.getElementById('drive-foto-link');
+                    const backupLink = document.getElementById('drive-backup-link');
+                    if (fotoLink && json.driveFolderUrl) { fotoLink.href = json.driveFolderUrl; fotoLink.textContent = json.driveFolderUrl; }
+                    if (backupLink && json.driveBackupFolderUrl) { backupLink.href = json.driveBackupFolderUrl; backupLink.textContent = json.driveBackupFolderUrl; }
+                    saveData(false);
+                    refreshAll();
+                    updateConnectionBadge(true, 'Terhubung Google Drive');
+                    if (!silent) showToast('Data berhasil ditarik dari Google Sheets & Drive!');
+                } else {
+                    updateConnectionBadge(false, 'Cloud Error');
+                    if (!silent) showToast(json.message || 'Gagal mengambil data.', 'error');
+                }
+            } catch (err) {
+                updateConnectionBadge(false, 'Offline / Mode Lokal');
+                if (!silent) showToast('Gagal terhubung ke Cloud: ' + err.message, 'error');
+            }
+        }
+
+        async function syncToCloud(silent = false) {
+            if (!requireAdmin()) return false;
+            const url = getGasUrl();
+            if (!url) {
+                if (!silent) showToast('Masukkan URL Google Apps Script terlebih dahulu.', 'error');
+                return false;
+            }
+            const pinCandidates = [...new Set([
+                getAdminPin(),
+                lastCloudAdminPin,
+                appData.adminPass,
+                LOCAL_FALLBACK_PIN
+            ].filter(Boolean))];
+
+            for (let i = 0; i < pinCandidates.length; i++) {
+                const pin = pinCandidates[i];
+                try {
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            action: 'syncAll',
+                            adminPin: pin,
+                            prevAdminPin: lastCloudAdminPin || pin,
+                            adminPass: appData.adminPass || pin,
+                            ...appData
+                        })
+                    });
+                    const json = await res.json();
+                    if (json.status === 'success') {
+                        lastCloudAdminPin = appData.adminPass || pin;
+                        sessionStorage.setItem(ADMIN_SESSION_KEY, lastCloudAdminPin);
+                        updateConnectionBadge(true, 'Tersinkron Google Drive');
+                        if (!silent) showToast(json.message || 'Data tersimpan ke Cloud!', 'success');
+                        return true;
+                    }
+                    const isAuthErr = /pin|password|auth|salah/i.test(String(json.message || ''));
+                    if (!isAuthErr || i === pinCandidates.length - 1) {
+                        if (!silent) showToast(json.message || 'Gagal mengirim ke Cloud.', 'error');
+                        return false;
+                    }
+                } catch (err) {
+                    updateConnectionBadge(false, 'Gagal Kirim Cloud');
+                    if (!silent) showToast('Gagal mengirim ke Cloud: ' + err.message, 'error');
+                    return false;
+                }
+            }
+            return false;
+        }
+
+        const GAS_CODE_SAMPLE = `// Code.gs terbaru - SIPADU (Sinkron Multi-Perangkat & Password Admin)
+// Deploy sebagai Web App: Execute as = Me, Who has access = Anyone
+
+const PROP_KEY_DATA = 'SIPADU_DATA_JSON';
+const PROP_KEY_ADMIN_PASS = 'SIPADU_ADMIN_PASS';
+const DEFAULT_ADMIN_PASS = 'admin123';
+
+function getStoredAdminPass() {
+  const props = PropertiesService.getScriptProperties();
+  return props.getProperty(PROP_KEY_ADMIN_PASS) || DEFAULT_ADMIN_PASS;
+}
+
+function jsonResponse(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet(e) {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const raw = props.getProperty(PROP_KEY_DATA);
+    const data = raw ? JSON.parse(raw) : {};
+    const adminPass = data.adminPass || getStoredAdminPass();
+    return jsonResponse({
+      status: 'success',
+      profilSekolah: data.profilSekolah || null,
+      gtk: data.gtk || [],
+      siswa: data.siswa || [],
+      rombel: data.rombel || [],
+      adminPass: adminPass,
+      updatedAt: data.updatedAt || null
+    });
+  } catch (err) {
+    return jsonResponse({ status: 'error', message: 'Gagal membaca data: ' + err.message });
+  }
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(15000);
+    const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    const action = body.action || 'syncAll';
+    const props = PropertiesService.getScriptProperties();
+    const storedPass = getStoredAdminPass();
+
+    if (action === 'verifyAdmin') {
+      const pin = String(body.adminPin || '');
+      const ok = pin === storedPass;
+      return jsonResponse({ status: ok ? 'success' : 'error', isAdmin: ok, message: ok ? 'Admin terverifikasi.' : 'Password Admin salah.' });
+    }
+
+    if (action === 'changeAdminPin') {
+      const currentPin = String(body.currentPin || body.prevAdminPin || '');
+      const newPin = String(body.newPin || '');
+      if (currentPin !== storedPass) return jsonResponse({ status: 'error', message: 'Password saat ini salah.' });
+      if (newPin.length < 4) return jsonResponse({ status: 'error', message: 'Password baru minimal 4 karakter.' });
+      props.setProperty(PROP_KEY_ADMIN_PASS, newPin);
+      const rawExisting = props.getProperty(PROP_KEY_DATA);
+      const existing = rawExisting ? JSON.parse(rawExisting) : {};
+      existing.adminPass = newPin;
+      existing.updatedAt = new Date().toISOString();
+      props.setProperty(PROP_KEY_DATA, JSON.stringify(existing));
+      return jsonResponse({ status: 'success', message: 'Password Admin diperbarui & tersinkron ke Cloud.', updatedAt: existing.updatedAt });
+    }
+
+    if (action === 'syncAll') {
+      const providedPin = String(body.adminPin || '');
+      const providedPrevPin = String(body.prevAdminPin || '');
+      if (providedPin !== storedPass && (!providedPrevPin || providedPrevPin !== storedPass)) {
+        return jsonResponse({ status: 'error', message: 'PIN/Password Admin salah.' });
+      }
+      const rawExisting = props.getProperty(PROP_KEY_DATA);
+      const existing = rawExisting ? JSON.parse(rawExisting) : {};
+      const nextPass = String(body.adminPass || existing.adminPass || storedPass || DEFAULT_ADMIN_PASS);
+      const merged = {
+        profilSekolah: body.profilSekolah !== undefined ? body.profilSekolah : (existing.profilSekolah || null),
+        gtk: body.gtk !== undefined ? body.gtk : (existing.gtk || []),
+        siswa: body.siswa !== undefined ? body.siswa : (existing.siswa || []),
+        rombel: body.rombel !== undefined ? body.rombel : (existing.rombel || []),
+        adminPass: nextPass,
+        updatedAt: new Date().toISOString()
+      };
+      props.setProperty(PROP_KEY_DATA, JSON.stringify(merged));
+      props.setProperty(PROP_KEY_ADMIN_PASS, nextPass);
+      return jsonResponse({ status: 'success', message: 'Data & password tersimpan ke Cloud.', updatedAt: merged.updatedAt });
+    }
+
+    return jsonResponse({ status: 'error', message: 'Action tidak dikenali.' });
+  } catch (err) {
+    return jsonResponse({ status: 'error', message: 'Error server: ' + err.message });
+  } finally {
+    lock.releaseLock();
+  }
+}`;
+
+        function copyGasCode() {
+            const area = document.getElementById('gas-code-area');
+            area.select();
+            document.execCommand('copy');
+            showToast('Kode.gs berhasil disalin!');
+        }
+
+        function refreshAll() {
+            renderProfilSekolahDashboard();
+            updateDashboardStats();
+            populateRombelSelects();
+            renderGTKTable();
+            renderSiswaTable();
+            renderRombelGrid();
+            updateConnectionBadge();
+            applyRoleUI();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const activeUrl = getGasUrl();
+            document.getElementById('input-gas-url').value = activeUrl;
+            document.getElementById('input-marquee-text').value = appData.profilSekolah?.marquee || '';
+            document.getElementById('gas-code-area').value = GAS_CODE_SAMPLE;
+            updateLoginFields();
+
+            if (activeUrl) syncFromCloud(true);
+            else updateConnectionBadge(false, 'Mode Lokal');
+
+            if (getCurrentRole()) enterApp();
+
+            // Sinkronisasi ringan setiap 30 detik agar perubahan password / data di perangkat lain langsung terhubung
+            setInterval(() => {
+                if (getGasUrl()) syncFromCloud(true);
+            }, 30000);
+        });
+    </script>
+</body>
+</html>
